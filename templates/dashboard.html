@@ -1,0 +1,150 @@
+{# dashboard.html - the first page after login.
+   Lines like this one are Jinja comments: the browser never sees them.
+   Double curly brackets print a value, curly bracket + percent is an instruction (if / for). #}
+
+{# use base.html as the frame (menu on top, messages, scripts) #}
+{% extends "base.html" %}
+
+{# text shown on the browser tab #}
+{% block title %}Dashboard — CampusFlow{% endblock %}
+
+{# everything between block content and endblock goes inside the frame #}
+{% block content %}
+
+{# ---------- 1. Greeting at the top ---------- #}
+<div class="page-head">
+    <div>
+        <div class="eyebrow">OVERVIEW</div>
+        {# name.split()[0] = first word of the name, "Asha Patil" -> "Asha" #}
+        <h1>Good to see you, {{ current_user.name.split()[0] }}</h1>
+        <p class="muted">Here is your academic workspace for today.</p>
+    </div>
+    <a class="btn primary" href="{{ url_for('tasks') }}">+ Add task</a>
+</div>
+
+{# ---------- 2. Four number cards ----------
+   completed, pending, attendance, exams are sent by dashboard() in app.py #}
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon purple">✓</div>
+        <span>Completed tasks</span>
+        <strong>{{ completed }}</strong>
+        <small>Keep the momentum going</small>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon orange">◷</div>
+        <span>Pending tasks</span>
+        <strong>{{ pending }}</strong>
+        <small>Tasks waiting for action</small>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon green">%</div>
+        <span>Avg. attendance</span>
+        <strong>{{ attendance }}%</strong>
+        <small>Target: 75%+</small>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon blue">⌁</div>
+        <span>Upcoming exams</span>
+        {# exams is a list, |length counts how many items it has #}
+        <strong>{{ exams|length }}</strong>
+        <small>Scheduled from today</small>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+
+    {# ---------- 3. Recommendation box ----------
+       The sentence is made by get_recommendation() in app.py (simple if/else rules) #}
+    <section class="panel recommendation">
+        <div class="panel-head">
+            <div><span class="eyebrow">SMART INSIGHT</span><h2>Today's recommendation</h2></div>
+            <span class="spark">✦</span>
+        </div>
+        <p>{{ recommendation }}</p>
+        <a href="{{ url_for('tasks') }}" class="text-link">Open task manager →</a>
+    </section>
+
+    {# ---------- 4. Upcoming assignments (max 5) ---------- #}
+    <section class="panel">
+        <div class="panel-head">
+            <div><span class="eyebrow">DEADLINES</span><h2>Upcoming assignments</h2></div>
+            <a href="{{ url_for('assignments') }}" class="text-link">View all</a>
+        </div>
+
+        {# an empty list counts as "false", so this means: if there is at least one #}
+        {% if upcoming_assignments %}
+        <div class="list">
+            {# repeat the block below once for every assignment, "a" = the current one #}
+            {% for a in upcoming_assignments %}
+            {# days left = deadline minus today. "today" comes from inject_today() in app.py #}
+            {% set days = (a.due_date - today).days %}
+            <div class="list-row">
+                <div><b>{{ a.title }}</b><small>{{ a.subject }}</small></div>
+                <span class="date-pill">
+                    {% if days == 0 %}Today
+                    {% elif days == 1 %}Tomorrow
+                    {% else %}{{ days }} days left
+                    {% endif %}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        {# runs only when the list is empty #}
+        <div class="empty">No upcoming assignments.</div>
+        {% endif %}
+    </section>
+
+    {# ---------- 5. NEW: tasks due soon (max 5) ----------
+       due_tasks is sent by dashboard() in app.py #}
+    <section class="panel">
+        <div class="panel-head">
+            <div><span class="eyebrow">TO DO</span><h2>Tasks due soon</h2></div>
+            <a href="{{ url_for('tasks') }}" class="text-link">View all</a>
+        </div>
+
+        {% if due_tasks %}
+        <div class="list">
+            {% for t in due_tasks %}
+            <div class="list-row">
+                <div><b>{{ t.title }}</b><small>{{ t.category }} · {{ t.priority }}</small></div>
+                <span class="date-pill">
+                    {# deadline already passed -> show the word Overdue, else show the date #}
+                    {% if t.due_date < today %}Overdue{% else %}{{ t.due_date.strftime("%d %b") }}{% endif %}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">No tasks with deadlines.</div>
+        {% endif %}
+    </section>
+</div>
+
+{# ---------- 6. Charts ----------
+   A canvas is an empty drawing board. dashboard.js draws on it.
+   If there is no data we show a message instead of a blank board. #}
+<div class="chart-grid">
+    <section class="panel">
+        <div class="panel-head"><div><span class="eyebrow">TASK ANALYTICS</span><h2>Task status</h2></div></div>
+        {% if completed + pending == 0 %}
+            <div class="empty">Add a task to see this chart.</div>
+        {% else %}
+            <div class="chart-box"><canvas id="taskChart" role="img" aria-label="Completed and pending tasks"></canvas></div>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <div class="panel-head"><div><span class="eyebrow">ATTENDANCE</span><h2>Subject performance</h2></div></div>
+        {% if subject_count == 0 %}
+            <div class="empty">Add a subject to see this chart.</div>
+        {% else %}
+            <div class="chart-box"><canvas id="attendanceChart" role="img" aria-label="Attendance per subject"></canvas></div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{# ---------- 7. Load the chart code only on this page ---------- #}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% endblock %}
